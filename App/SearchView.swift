@@ -33,10 +33,7 @@ struct SearchView: View {
                 }
                 if let base = similarBase {
                     Section(L("مشابه لـ «\(base.displayTitle)»", "Similar to “\(base.displayTitle)”")) {
-                        let f = Features.of(base)
-                        let sims = (model.items + model.candidates).filter { $0.id != base.id && (filter.kinds.isEmpty || filter.kinds.contains($0.kind)) }
-                            .map { ($0, Predictor.similarity(f, Features.of($0))) }.filter { $0.1 > 0.1 }.sorted { $0.1 > $1.1 }.prefix(15)
-                        let simArr = Array(sims)
+                        let simArr = similar(to: base, kinds: filter.kinds)
                         if simArr.isEmpty { Text(L("لا أعمال مشابهة بما يكفي في مكتبتك أو الاكتشافات.", "Nothing similar enough in your library or discoveries.")).foregroundStyle(Theme.muted) }
                         ForEach(simArr.indices, id: \.self) { i in
                             HStack { LibraryRow(item: simArr[i].0); Text("\(Int(simArr[i].1 * 100))%").font(Theme.font(11)).foregroundStyle(Theme.muted) }
@@ -82,6 +79,19 @@ struct SearchView: View {
                 }
             }
         }
+    }
+
+    /// Library items and discovery candidates most similar to `base` (feature overlap), best first.
+    private func similar(to base: MediaItem, kinds: Set<MediaKind>) -> [(MediaItem, Double)] {
+        let f: [String: Double] = Features.of(base)
+        var out: [(MediaItem, Double)] = []
+        for it in model.items + model.candidates where it.id != base.id {
+            if !kinds.isEmpty && !kinds.contains(it.kind) { continue }
+            let s: Double = Predictor.similarity(f, Features.of(it))
+            if s > 0.1 { out.append((it, s)) }
+        }
+        out.sort { $0.1 > $1.1 }
+        return Array(out.prefix(15))
     }
 
     private func searchOnline(_ parsed: ParsedQuery) async {

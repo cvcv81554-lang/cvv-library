@@ -415,7 +415,8 @@ public struct Prediction: Sendable {
 }
 
 public enum Predictor {
-    static func similarity(_ a: [String: Double], _ b: [String: Double]) -> Double {
+    /// Weighted Jaccard overlap of two feature maps (0…1), ignoring kind and era.
+    public static func similarity(_ a: [String: Double], _ b: [String: Double]) -> Double {
         var inter = 0.0, union = 0.0
         for k in Set(a.keys).union(b.keys) where !k.hasPrefix("kind:") && !k.hasPrefix("era:") {
             let x = a[k] ?? 0, y = b[k] ?? 0
