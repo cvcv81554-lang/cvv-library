@@ -1,0 +1,10 @@
+# Generated on GitHub Actions
+*.xcodeproj/
+build/
+.build/
+.swiftpm/
+DerivedData/
+Payload/
+dist/
+*.ipa
+.DS_Store

@@ -1,0 +1,101 @@
+name: Build
+# 1) Tests the logic (CVVCore) on macOS  2) builds the iPhone app + widget, packages an unsigned IPA
+# 3) runs UI tests on an iPhone simulator  4) publishes the IPA to the fixed "latest" release.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  core:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: xcodebuild -version && swift --version
+      - name: Unit tests (CVVCore)
+        run: |
+          set -o pipefail
+          swift test --package-path Packages/CVVCore 2>&1 | tee core-tests.log | grep -E "error:|Test Case .*failed|XCTAssert|Executed|with [0-9]+ failures" | tail -150
+      - name: Live source checks (TVmaze, Wikidata — no keys needed)
+        continue-on-error: true
+        env: { LIVE_NET: "1" }
+        run: swift test --package-path Packages/CVVCore --filter LiveSourcesTests 2>&1 | grep -E "LIVE|Executed|error|failed" | tail -40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: core-tests-log, path: core-tests.log, if-no-files-found: ignore }
+
+  ios:
+    needs: core
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen generate
+      - name: Build for the iPhone (no code signing)
+        run: |
+          set -o pipefail
+          xcodebuild -project CVVLibrary.xcodeproj -scheme CVVLibrary -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            MARKETING_VERSION="1.0.$BUILD_NUMBER" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee ios-build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | head -120
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload dist
+          cp -R build/Build/Products/Release-iphoneos/CVVLibrary.app Payload/
+          # Ad-hoc signature that embeds the app-group entitlement so AltStore/Sideloadly re-signing keeps the widget working.
+          for x in Payload/CVVLibrary.app/PlugIns/*.appex; do [ -d "$x" ] && codesign -f -s - --entitlements Support/CVVLibrary.entitlements "$x"; done
+          codesign -f -s - --entitlements Support/CVVLibrary.entitlements Payload/CVVLibrary.app
+          zip -qry dist/cvv-Library.ipa Payload
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with: { name: ipa, path: dist/cvv-Library.ipa, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ios-build-log, path: ios-build.log, if-no-files-found: ignore }
+
+  uitests:
+    needs: core
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen generate
+      - name: UI tests on an iPhone simulator
+        run: |
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          echo "Simulator: $UDID"
+          xcodebuild test -project CVVLibrary.xcodeproj -scheme CVVLibrary -destination "id=$UDID" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee ui-tests.log | grep -E "error:|Test Case .*(passed|failed)|Executed|TEST (SUCCEEDED|FAILED)" | tail -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ui-tests-log, path: ui-tests.log, if-no-files-found: ignore }
+
+  release:
+    needs: [core, ios]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: ipa, path: dist }
+      - name: Publish to the fixed "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          NOTES="Build 1.0.$BUILD_NUMBER · commit ${GITHUB_SHA::7} · unsigned IPA (install with AltStore/Sideloadly). Not verified on a physical iPhone by CI."
+          gh release view latest >/dev/null 2>&1 || gh release create latest --target "$GITHUB_SHA" --title "cvv Library" --notes "$NOTES"
+          gh release upload latest dist/* --clobber
+          gh release edit latest --title "cvv Library · 1.0.$BUILD_NUMBER" --notes "$NOTES" --latest
