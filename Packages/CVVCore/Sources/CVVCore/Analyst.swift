@@ -16,12 +16,18 @@ public enum Analyst {
         case topRated, whyLike, abandoned, backlogOldest, genresRated, crossMedia, tasteChange, watchTonight, continueSeries, countFinished, totals, unknown
     }
 
-    static func has(_ q: String, _ words: [String]) -> Bool { words.contains { q.contains($0) } }
+    /// Keywords are normalised the same way as the question (ى→ي, ة→ه, hamza forms…), keeping their padding spaces.
+    static func has(_ q: String, _ words: [String]) -> Bool {
+        words.contains { w in
+            let n = TextNorm.normalize(w)
+            return q.contains((w.hasPrefix(" ") ? " " : "") + n + (w.hasSuffix(" ") ? " " : ""))
+        }
+    }
 
     public static func intent(_ question: String) -> (Intent, kind: MediaKind?, n: Int?, subject: String?) {
         let q = " " + TextNorm.normalize(question) + " "
         var kind: MediaKind?
-        for (k, words) in NLQuery.kindWords where words.contains(where: { q.contains(" \($0) ") }) { kind = k; break }
+        for (k, words) in NLQuery.kindWords where words.contains(where: { q.contains(" \(TextNorm.normalize($0)) ") }) { kind = k; break }
         let n = q.split(separator: " ").compactMap { Int($0) }.first { $0 > 0 && $0 <= 100 }
         if let r = q.range(of: #"(?:why do i like|why i like|ليش احب|لماذا احب|ليش يعجبني|لماذا يعجبني) (.+)"#, options: .regularExpression) {
             let s = String(q[r]).replacingOccurrences(of: #"^ ?(?:why do i like|why i like|ليش احب|لماذا احب|ليش يعجبني|لماذا يعجبني) "#, with: "", options: .regularExpression)

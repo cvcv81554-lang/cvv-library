@@ -272,13 +272,13 @@ public enum NLQuery {
         if let g = take(#" (?:released )?(?:after|since|بعد|منذ) (\d{4}) "#) { chips.append(QueryChip(kind: .yearAfter, value: g[1], label: L("بعد \(g[1])", "After \(g[1])"))) }
         if let g = take(#" (?:from|in|سنه|عام|في) (\d{4}) "#) { chips.append(QueryChip(kind: .yearIn, value: g[1], label: L("سنة \(g[1])", "Year \(g[1])"))) }
         // Ratings
-        if let g = take(#" (?:with )?(?:a )?(?:rating|rated|تقييم|تقييمها|تقييمه|بتقييم) (?:above|over|more than|greater than|فوق|اكثر من|اعلى من|اكبر من) (\d+(?:\.\d)?) "#) {
+        if let g = take(#" (?:with )?(?:a )?(?:rating|rated|تقييم|تقييمها|تقييمه|بتقييم) (?:above|over|more than|greater than|فوق|اكثر من|اعلي من|اكبر من) (\d+(?:\.\d)?) "#) {
             chips.append(QueryChip(kind: .minRating, value: g[1], label: L("تقييمي فوق \(g[1])", "My rating above \(g[1])")))
         }
         if let g = take(#" (?:with )?(?:a )?(?:rating|rated|تقييم|تقييمها|تقييمه|بتقييم) (?:below|under|less than|تحت|اقل من) (\d+(?:\.\d)?) "#) {
             chips.append(QueryChip(kind: .maxRating, value: g[1], label: L("تقييمي تحت \(g[1])", "My rating below \(g[1])")))
         }
-        if take(#" (?:highly rated|top rated|best|عاليه التقييم|عالي التقييم|الاعلى تقييما|افضل) "#) != nil {
+        if take(#" (?:highly rated|top rated|best|عاليه التقييم|عالي التقييم|الاعلي تقييما|افضل) "#) != nil {
             chips.append(QueryChip(kind: .highlyRated, value: "8", label: L("عالية التقييم (8+)", "Highly rated (8+)")))
         }
         // Runtime
@@ -300,7 +300,7 @@ public enum NLQuery {
         }
         // Multi-word vocab first (e.g. "خيال علمي", "open world")
         for v in vocab {
-            for w in v.words.sorted(by: { $0.count > $1.count }) where text.contains(" \(w) ") || (w == "sci" && text.contains(" sci fi ")) {
+            for w in v.words.map(TextNorm.normalize).sorted(by: { $0.count > $1.count }) where text.contains(" \(w) ") || (w == "sci" && text.contains(" sci fi ")) {
                 let label = v.canonical == "Psycholog" ? L("نفسي", "Psychological") : v.canonical
                 chips.append(QueryChip(kind: v.isTheme ? .theme : .genre, value: v.canonical, label: label))
                 text = text.replacingOccurrences(of: " \(w) ", with: " ")
@@ -311,12 +311,15 @@ public enum NLQuery {
         if text.contains(" world ") { text = text.replacingOccurrences(of: " world ", with: " ") }
         if text.contains(" fiction ") { text = text.replacingOccurrences(of: " fiction ", with: " ") }
         // Kinds
-        for (k, words) in kindWords where words.contains(where: { text.contains(" \($0) ") }) {
+        for (k, raw) in kindWords {
+            let words = raw.map(TextNorm.normalize)
+            guard words.contains(where: { text.contains(" \($0) ") }) else { continue }
             chips.append(QueryChip(kind: .kind, value: k.rawValue, label: L(["movie": "أفلام", "tv": "مسلسلات", "game": "ألعاب"][k.rawValue]!, ["movie": "Movies", "tv": "Shows", "game": "Games"][k.rawValue]!)))
             for w in words { text = text.replacingOccurrences(of: " \(w) ", with: " ") }
         }
         // Whatever is left (minus filler words) stays as a visible text filter — never silently dropped, never invented.
-        let rest = text.split(separator: " ").map(String.init).filter { !stop.contains($0) && !$0.isEmpty }
+        let stopN = Set(stop.map(TextNorm.normalize))
+        let rest = text.split(separator: " ").map(String.init).filter { !stopN.contains($0) && !$0.isEmpty }
         if !rest.isEmpty {
             let t = rest.joined(separator: " ")
             chips.append(QueryChip(kind: .text, value: t, label: L("نص: «\(t)»", "Text: “\(t)”")))

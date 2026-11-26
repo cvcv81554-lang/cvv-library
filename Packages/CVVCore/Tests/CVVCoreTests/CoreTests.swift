@@ -204,6 +204,9 @@ final class SearchTests: XCTestCase {
         let g = NLQuery.parse("Completed games with a rating above 8", arabic: false)
         XCTAssertTrue(g.filter.finishedOnly); XCTAssertGreaterThan(g.filter.minRating ?? 0, 8)
 
+        let ar2 = NLQuery.parse("ألعاب مكتملة تقييمها أعلى من ٨")
+        XCTAssertEqual(ar2.filter.kinds, [.game]); XCTAssertTrue(ar2.filter.finishedOnly); XCTAssertGreaterThan(ar2.filter.minRating ?? 0, 8)
+        XCTAssertFalse(ar2.chips.contains { $0.kind == .text }, "\(ar2.chips.map(\.label))")
         let ar = NLQuery.parse("أفلام نفسية مظلمة قبل ٢٠١٥")
         XCTAssertEqual(ar.filter.kinds, [.movie]); XCTAssertEqual(ar.filter.yearTo, 2014); XCTAssertEqual(Set(ar.filter.themes), ["Dark", "Psycholog"])
     }
