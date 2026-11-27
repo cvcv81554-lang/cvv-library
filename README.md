@@ -12,8 +12,8 @@ A native iPhone app (Swift + SwiftUI) that keeps your **movies, TV shows and vid
 | Path | What |
 |---|---|
 | `Packages/CVVCore` | All the logic, with no UI, tested with `swift test` (see the table below) |
-| `App/` | The SwiftUI app: 6 sections (Home, My Library, Discover, Journal, Statistics, Intelligence), plus Search, Quick Add and Settings |
-| `Widget/` | 5 WidgetKit widgets: Today's Pick, Continue, Upcoming, Goal, Recent. They respect private mode |
+| `App/` | The SwiftUI app: 5 tabs (Home, Library, Search, Activity, Profile). Statistics, Year in review and Taste (on-device AI) live in the Profile. There is no Discover section |
+| `Widget/` | 4 WidgetKit widgets: Continue, Upcoming, Goal, Recent. They respect private mode |
 | `UITests/` | XCUITest flows: add an item, log a viewing, see it in the Journal; RTL layout; natural-language search |
 | `project.yml` | The XcodeGen spec. The Xcode project is generated in CI |
 | `docs/` | `RESEARCH.md` (competitive analysis), `CHECKLIST.md` (status of every feature), `DATA_SOURCES.md` |
@@ -64,6 +64,15 @@ AltStore keeps the app-group entitlement that the widget needs.
 You can sign for a year, or ship through TestFlight. That would need signing certificates stored as GitHub secrets. This **isn't set up**, and no credentials are in this repository.
 
 > The CI proves the app **compiles** and its tests pass. It does **not** prove it runs on a physical iPhone; that needs your trial.
+
+## Importing your own list
+
+Your ordered list is a JSON file (`cvv-seed`) that stays **outside this public repository**.
+
+1. Copy the file to the iPhone (Files, AirDrop…).
+2. Open Home › «استيراد قائمتي» / Import my list and pick the file.
+
+The import keeps your exact order and never invents ratings or dates. It is safe to run twice, and can be rolled back. Ambiguous or unreleased titles wait in a review queue.
 
 ## Data sources (optional)
 

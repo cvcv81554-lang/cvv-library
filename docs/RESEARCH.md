@@ -137,6 +137,66 @@ Not documented publicly: the logging flow, the rating scale, statistics, playtim
 | Import from other services | Lootd | **Follow-up**: import of Letterboxd/Serializd/Backloggd CSV exports isn't built yet | — |
 | Social following and feeds | all three | **Out of scope**: it needs a backend, and the prompt requires local-first with no backend | — |
 
+## Version 2 research: profiles, simplicity, ratings (2026-11-27)
+
+Done for the redesign request «واب تو». The same limits apply as before: public pages only, no hands-on use.
+
+### Profiles
+
+| Feature | Letterboxd | Serializd | Lootd | cvv Library v2 |
+|---|---|---|---|---|
+| Showcase of favorites | Top 4 films | Favorite shows (reviewers ask for more slots) | Top 4 games | **Top 4 per category** (movies, shows, games), in your chosen order |
+| Avatar / bio | ✅ | ✅ (custom posters) | ✅ | ✅ Avatar, **cover image**, name, local username, bio |
+| Diary, reviews, lists on profile | ✅ | ✅ | ✅ | ✅ Diary, Reviews, Lists, Statistics, Year in review, Taste. **Each section can be shown or hidden** |
+| Stats | 💲 Pro | ✅ (TV graph, most-watched people, active days) | — | ✅ Free, from stored records only |
+| Year in review | "Wrapped" in January, via Pro stats | Yearly recap; reviewers say it's incomplete and weighted by minutes | — | ✅ **Any year, any time.** Counts only dated records, and says so |
+| Privacy | Public with per-entry privacy | Public | Public by default (per its privacy policy) | **Private and local by default**, with no account |
+
+### Simplicity and ratings: what changed
+
+- **Navigation:** 6 sections became **5 tabs** (Home · Library · Search · Activity · Profile).
+  - Discover was **removed**.
+  - Statistics, Year in review and Taste moved into the Profile.
+- **Ratings:** the 0–10 slider with criteria on show became **5 stars with half steps, set with one tap or drag** on the item page.
+  - Tapping the same star again clears the rating.
+  - Criteria are optional and hidden behind ⋯ › "Detailed rating", and never change the overall rating.
+  - This follows Letterboxd's ½-star model.
+- **Kept separate on the item page:** rating, favorite (heart), status, review and private notes.
+- **No unsolicited recommendations:**
+  - No Discover feed, no "Today's Pick", and no recommendation widget.
+  - The analyst answers only when asked, and only from your own library.
+
+### Libraries considered
+
+| Library | Licence | Decision |
+|---|---|---|
+| [Kingfisher](https://cocoapods.org/pods/kingfisher) | MIT; active (8.11, July 2026) | Not added. The app's own disk + memory cache (`ImageCache`, about 60 lines) already covers the needs, without a dependency |
+| [Nuke](https://github.com/kean/Nuke) | Licence not confirmed in this search | Same as Kingfisher |
+
+So no third-party dependencies were added. Apple frameworks used: SwiftUI, Charts, WidgetKit, PhotosUI, CryptoKit, LocalAuthentication, UserNotifications.
+
+### Extra sources for v2
+
+- [Serializd App Store page](https://apps.apple.com/app/id1581244120) (profile favorites, stats, reviewer requests)
+- [Product Hunt reviews of Serializd](https://www.producthunt.com/products/serializd/reviews)
+- [SIMKL vs Serializd](https://docs.simkl.org/how-to-use-simkl/faq/frequently-asked-questions/simkl-alternatives/simkl-vs-serializd) (yearly review covers only part of consumption)
+- [Letterboxd "Wrapped" 2025, a user post](https://cmrosens.com/2025/12/12/letterboxd-wrapped-2025/)
+- [Lootd privacy policy](https://www.lootd.app/privacy) (public by default; only the search result was available, the page itself refused automated reading)
+- Title checks for the import:
+  - [Ice Cream Man (2026)](https://www.comingsoon.net/movies/news/2114523-eli-roth-ice-cream-man-movie-poster-release-date)
+  - [Batman: Knightfall Part 1](https://www.bubbleblabber.com/2026/07/dcs-rated-r-animated-epic-batman-knightfall-part-1-sets-late-summer-digital-and-blu-ray-release/)
+  - [Backrooms](https://www.fangoria.com/a24-backrooms-release-date/)
+  - [Coyote vs. Acme](https://www.slashfilm.com/1922861/coyote-vs-acme-release-date)
+  - [Resident Evil (2026)](https://www.fangoria.com/resident-evil-release-date/)
+  - [عكس سير](https://www.al-madina.com/ampArticle/998753)
+  - [مسألة حياة أو موت](https://asharq.com/art/187141/)
+  - [الست](https://www.egypttelegraph.com/article/244751/)
+  - [جرس إنذار (Netflix)](https://about.netflix.com/ar/news/from-the-ashes-a-saudi-film-inspired-by-real-events-of-a-heart-wrenching)
+  - [أحلام العصر](https://aboutmsr.com/فيلم-أحلام-العصر-السعودي-مغامرة-لاعب-ك/)
+  - [سفاح الجيزة](https://gate.ahram.org.eg/News/4507363.aspx)
+  - [زومبي (على جنبي)](https://thetvdb.com/movies/zomby-aal-jnby)
+  - [جحيم العابرين / Traveler's Hell](https://bingebase.com/movies/traveler-s-hell-2026)
+
 ## Things to verify by hand
 
 These couldn't be confirmed from public pages and need someone with the apps installed:

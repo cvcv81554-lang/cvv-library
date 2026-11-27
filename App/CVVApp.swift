@@ -113,11 +113,14 @@ final class AppModel {
         defer { UserDefaults.standard.set(true, forKey: key) }
         guard !lib.items.isEmpty || !lib.events.isEmpty else { return }
         do {
+            try lib.store.makeRollbackPoint()   // internal, always
+            // A readable copy in Files only when the library isn't protected by the lock or private mode
+            // (a plaintext file there would bypass them). Written with complete file protection.
+            guard !lockEnabled && !privateMode else { return }
             let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Backups", isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let url = dir.appendingPathComponent("cvv-before-redesign-\(Day.key(Date())).json")
-            try lib.exportBackup(settings: [:]).write(to: url, options: .atomic)
-            try lib.store.makeRollbackPoint()
+            try lib.exportBackup(settings: [:]).write(to: url, options: [.atomic, .completeFileProtection])
             upgradeBackup = url
         } catch { toast = L("تعذّر إنشاء نسخة ما قبل التحديث: ", "Couldn't create the pre-upgrade backup: ") + error.localizedDescription }
     }

@@ -1,95 +1,112 @@
-# CHECKLIST: feature status
+# CHECKLIST: feature status (v2 redesign)
 
 Status key:
 
 | Mark | Meaning |
 |---|---|
 | 🟩 | Logic unit-tested (CVVCore `swift test`) |
-| 🟦 | Implemented and compiles in the iPhone build |
+| 🟦 | Built in the iPhone app |
 | 🟪 | Covered by a simulator UI test |
 | ✅ | Verified on a real iPhone |
 | ⬜ | Not done |
-| ⛔ | Blocked / not possible |
+| ⛔ | Not possible |
 
-> Nothing is marked ✅: no physical iPhone has run the app yet. "Compiles" ≠ "works on a device".
+> Nothing is ✅: no physical iPhone has run the app yet.
 
-## Foundation
+## 1. Explicitly requested («واب تو»)
+
+### Audit, design and navigation
 | Item | Status |
 |---|---|
-| Native iOS project (XcodeGen), Swift 5, iOS 17+, iPhone only | 🟦 |
-| Design system: dark, gold/copper, burgundy; IBM Plex Sans Arabic; RTL/LTR switch | 🟦 |
-| 6-section navigation + global search + Quick Add + Settings | 🟦 🟪 |
-| Local SQLite store (items, events, kv), unknown-field preservation, rollback point | 🟩 |
+| Audit of v1 (see "Audit" below) | done |
+| Backup before migration: automatic JSON in Files › Backups plus a database rollback point on first v2 launch | 🟦 |
+| New design system: near-black, one violet accent, gold for stars only, one typeface, 4-pt spacing, fewer cards | 🟦 |
+| Arabic RTL first-class, with English | 🟦 🟪 |
+| 5 tabs: Home · Library · Search · Activity · Profile | 🟦 🟪 |
+| Discover removed: no feeds, no Today's Pick, no recommendation widget, no automatic suggestions | 🟦 🟪 |
 
-## Library and tracking
+### Ratings
 | Item | Status |
 |---|---|
-| Unified library: all / movies / TV / games, grid + list, sort, filters, tags, favorites, hidden | 🟩 logic · 🟦 UI |
-| Multi-select + batch edit (status per category, tags, favorite, hidden, add to list, delete) | 🟩 · 🟦 |
-| Duplicate detection (IDs → title+year; remakes kept apart) + merge without loss | 🟩 · 🟦 |
-| Manual item creation (offline) | 🟦 🟪 |
-| Movies: statuses, multiple dated viewings with notes/mood/company/favorite moment, rewatch count | 🟩 · 🟦 🟪 |
-| TV: Show→Season→Episode, next episode (never skips), last watched, remaining, % per season/show | 🟩 · 🟦 |
-| TV: mark season/show with preview + confirmation; episode/season/show ratings; favorite episodes; per-episode history | 🟩 · 🟦 |
-| TV: upcoming episode calendar (Home + notifications + widget) | 🟩 · 🟦 |
-| Games: statuses, platform, dates, sessions + manual total, completion %, main/side, DLC, difficulty, NG+, replays | 🟩 · 🟦 |
-| Games: achievements/trophies (manual; platinum; %); no PS/Xbox sync — none officially available | 🟦 · ⛔ automatic sync |
-| Smart backlog (rating, interest, age, time, length, genre, difficulty, mood) with breakdown | 🟩 · 🟦 |
-| Ratings 0–10 in halves, criteria per category, editable weights, history, recalculation shown separately | 🟩 · 🟦 |
-| Custom lists: mixed media, manual order, notes, tags, duplicate prevention, smart rules (natural language) | 🟩 · 🟦 |
+| 5 stars with half steps: one tap or drag; tapping the same star clears it | 🟩 🟦 🟪 |
+| Rating, favorite, status, review and notes kept separate | 🟩 🟦 🟪 |
+| Optional detailed criteria that never change the overall rating | 🟩 🟦 |
+| Old 0–10 ratings migrate automatically (stars = rating ÷ 2) | 🟩 |
 
-## Search, sources
+### Profile and library
 | Item | Status |
 |---|---|
-| Unified search: titles (all languages, aliases), people, companies, genres, themes, franchise, lists | 🟩 · 🟦 |
-| Natural-language search → removable filter chips (Arabic + English) | 🟩 · 🟦 🟪 |
-| TMDB (movies/TV) incl. Arabic title, seasons, recommendations, trending, upcoming | 🟩 parsing · ⬜ live (no key in CI) |
-| TVmaze (TV) | 🟩 parsing · 🟩 live check in CI |
-| IGDB (games) incl. token flow, time to beat, similar games | 🟩 parsing · ⬜ live |
-| RAWG (games) | 🟩 parsing · ⬜ live |
-| Wikidata (Arabic titles/aliases) | 🟩 · 🟩 live check in CI |
-| Merge rules: ID-first, fill gaps, user edits kept, seasons never dropped; inspect & re-match | 🟩 · 🟦 |
-| Keys in Keychain only, test connection, enable/disable per source | 🟦 |
+| Profile: avatar, cover, name, username, bio, top 4 per category, favorite genres | 🟦 🟪 |
+| Profile: recent activity, diary, reviews, lists, stats, year in review, taste | 🟦 🟪 |
+| Profile: each section can be shown or hidden | 🟦 |
+| Profile kept local, and included in backups | 🟩 |
+| Unified library: category picker, status groups, filters (genre, year, minimum stars, favorite, finished) | 🟩 🟦 |
+| **Personal order** by default; other sorts are temporary and never change the stored order | 🟩 🟦 |
+| Detail page: poster, title, original title, year, genres, overview, stars, review, favorite, notes, lists, status, tracking | 🟦 🟪 |
 
-## Intelligence (all on-device)
+### Tracking
 | Item | Status |
 |---|---|
-| Taste DNA (12 dimensions, strength/evidence/confidence/trend) | 🟩 · 🟦 |
-| Cross-media matches (specific shared traits required) | 🟩 · 🟦 |
-| Why you like this / predicted rating with reasons, mismatches, similar items | 🟩 · 🟦 |
-| Taste archetypes (dismissable) | 🟩 · 🟦 |
-| Preference shift detector + drift forecast (labelled as prediction) | 🟩 · 🟦 |
-| Hidden patterns + anomaly detector (with evidence) | 🟩 · 🟦 |
-| What-if simulator + recommendation simulator (profile untouched) | 🟩 · 🟦 |
-| Active learning questions (skippable) | 🟩 · 🟦 |
-| Prediction feedback loop, accuracy per category | 🟩 · 🟦 |
-| Preference memory (evidence, dates, confirm/reject/delete) | 🟩 · 🟦 |
-| Recommendation portfolio + feedback (more/less like, not interested, hide, rate) | 🟩 · 🟦 |
-| Personal AI analyst (facts vs inferences, local data only) | 🟩 · 🟦 |
-| Today's Pick (time, mood, unfinished, no repeats within 3 days) with "why" | 🟩 · 🟦 |
-| Discover sections (recommended per category, similar to favorites, hidden gems, outside comfort zone, new/upcoming, forgotten backlog, random, revisit) | 🟦 (needs source keys for candidates) |
-| Optional Apple on-device language model for free-form questions | ⬜ (rule-based analyst only) |
+| Movies: diary of dated viewings and rewatches | 🟩 🟦 🟪 |
+| TV: seasons and episodes, progress, next episode, completion | 🟩 🟦 |
+| Games: backlog/playing/completed statuses, playtime the user provides, achievements | 🟩 🟦 |
+| Activity: diary by month, heatmap, streaks, goals | 🟩 🟦 🟪 |
+| Statistics and year in review, from stored dated records only | 🟩 🟦 |
 
-## Journal, statistics, goals
+### Search
 | Item | Status |
 |---|---|
-| Journal: diary, calendar heatmap, streaks, weekly/monthly/yearly summaries, manual correction | 🟩 · 🟦 🟪 |
-| Goals (week/month/year; 6 metrics) | 🟩 · 🟦 |
-| Statistics per category + unified + charts + taste evolution + year comparison | 🟩 · 🟦 |
+| Search across titles (any language, the title as you typed it), people, lists, reviews and notes | 🟩 🟦 🟪 |
+| Natural-language filters shown as removable chips | 🟩 🟦 🟪 |
 
-## Platform
+### AI (on-device; never recommends new content)
 | Item | Status |
 |---|---|
-| Local notifications (episodes, releases, continue, backlog, goals, streak), opt-in, capped | 🟦 |
-| 5 widgets (Today's Pick, Continue, Upcoming, Goal, Recent), private mode | 🟦 |
-| Backup: plain JSON + AES-256-GCM, preview, conflicts, merge, rollback, verification report | 🟩 · 🟦 |
-| Privacy: Face ID / device auth, app passcode (PBKDF2 in Keychain, lockout), private mode, artwork hiding, app-switcher cover | 🟦 |
-| Settings: all sections incl. reset learning separately from the library | 🟦 |
+| Taste profile, likes and dislikes, dimensions | 🟩 🟦 |
+| Patterns, taste change, unusual ratings | 🟩 🟦 |
+| Similarities between favorites | 🟦 |
+| Rating analysis in plain language | 🟦 |
+| Analyst (facts vs inferences) | 🟩 🟦 |
 
-## Not done yet (honest list)
-- Import from Letterboxd / Serializd / Backloggd / Steam exports.
-- "Skipped" episode state.
-- Image upload for custom posters/list artwork (URL only for now).
-- Apple Foundation Models fallback for free-form analyst questions.
-- Signed builds / TestFlight (needs a paid Apple Developer account).
-- Large-library performance test (10k+ items) on a device.
+### Import of your 170 movies and 57 shows (mandatory)
+| Item | Status |
+|---|---|
+| Ordered list import: stable IDs, idempotent, rollback point, no overwriting | 🟩 🟦 |
+| Order kept exactly (`position`); your typed title kept (`importTitle`) | 🟩 |
+| Movies → Watched; shows → Completed, only when released by the import date | 🟩 |
+| Review queue for ambiguous, unreleased and reclassified entries, with a full report | 🟩 🟦 |
+| Linking to TMDB/TVmaze afterwards: only one clear match is accepted; order, status and typed title untouched | 🟩 matching · 🟦 · ⬜ live (no key in CI) |
+| Running the import on a real device with your file | ⬜ (needs your trial) |
+
+### Backup and restore
+| Item | Status |
+|---|---|
+| Restore keeps custom order, ratings, reviews, lists, profile, import queue and report | 🟩 |
+
+## 2. Ideas from research
+- **Top-4 favorites per category:** Letterboxd and Lootd have top 4; here it's done for all three categories.
+- **Quick log from a long-press on any poster:** the idea comes from Serializd and Lootd; here it works on every screen.
+- **Full rewatch history:** a gap reviewers point out in Serializd.
+- **Year in review any time:** not paywalled, and honest about what it counts.
+
+## 3. My own improvements
+- **Typographic placeholder covers:** imported titles without artwork show their name instead of an empty box.
+- **"Temporary sort" hint:** the library shows a hint when you're not viewing your own order.
+- **Pre-upgrade backup:** the file is visible in the Files app.
+
+## Remaining / not done
+| Item | Why |
+|---|---|
+| Import from Letterboxd, Serializd or Backloggd exports | Not built yet |
+| Live TMDB / IGDB / RAWG tests | Need your keys |
+| Release dates of 2026 titles | Taken from announced schedules; linking to TMDB re-checks them and removes "watched" if a title turns out to be unreleased |
+| Testing on a real iPhone | Needs your trial |
+
+## Audit of v1 (why it felt complicated)
+- **Navigation:** 6 sections, including a Discover feed you didn't want. Statistics and AI were top-level tabs with many sub-tabs.
+- **Ratings:**
+  - The rating was a 0–10 slider, while stars were drawn on a 5-scale, which was confusing.
+  - Criteria were shown upfront.
+  - If you rated only criteria, they set the overall rating, so the concepts were mixed.
+- **Screen density:** the home screen had about 16 shelves plus recommendations, and there were cards everywhere.
+- **Personal order:** there was no personal order, and no way to import a list.
