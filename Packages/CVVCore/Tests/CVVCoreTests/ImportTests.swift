@@ -47,7 +47,7 @@ final class ImportTests: XCTestCase {
         XCTAssertEqual(lib.item("imp-movies-004")?.meta.localizedTitle, "شمس المعارف")
         // Report
         let rep = lib.lastImportReport!
-        XCTAssertEqual(rep.count(.added), 6); XCTAssertEqual(rep.count(.review), 3); XCTAssertEqual(rep.count(.typo), 2)
+        XCTAssertEqual(rep.count(outcome: .added), 6); XCTAssertEqual(rep.count(outcome: .review), 3); XCTAssertEqual(rep.count(resolution: .typo), 2)
         XCTAssertEqual(rep.reclassified.map(\.id), ["imp-shows-003"])
         // Sorting differently never changes stored positions
         var byTitle = LibraryFilter(); byTitle.sort = .title

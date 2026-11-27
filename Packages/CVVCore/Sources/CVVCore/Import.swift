@@ -86,8 +86,8 @@ public struct ImportReportLine: Codable, Hashable, Sendable, Identifiable {
 public struct ImportReport: Codable, Hashable, Sendable {
     public var date: Date
     public var lines: [ImportReportLine]
-    public func count(_ o: ImportReportLine.Outcome) -> Int { lines.filter { $0.outcome == o }.count }
-    public func count(_ r: SeedEntry.Resolution) -> Int { lines.filter { $0.resolution == r }.count }
+    public func count(outcome o: ImportReportLine.Outcome) -> Int { lines.filter { $0.outcome == o }.count }
+    public func count(resolution r: SeedEntry.Resolution) -> Int { lines.filter { $0.resolution == r }.count }
     public var reclassified: [ImportReportLine] { lines.filter(\.reclassified) }
     /// Entries now in the library (new or already there).
     public var inLibrary: Int { lines.filter { $0.outcome == .added || $0.outcome == .alreadyImported || $0.outcome == .linkedExisting }.count }
