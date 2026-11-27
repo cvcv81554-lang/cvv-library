@@ -228,8 +228,10 @@ public final class Library: @unchecked Sendable {
 
     public func exportBackup(settings: [String: JSONValue], now: Date = Date()) throws -> Data {
         let intel = (try? JSONValue.parse(Store.encoder.encode(intelligence)))?.object ?? [:]
+        var extras: [String: JSONValue] = [:]
+        for k in ["profile", "importQueue", "importReport"] { if let v = store.getRaw(k) { extras[k] = v } }
         return try Backup.export(items: store.rawDocuments("items"), events: store.rawDocuments("events"), lists: lists, goals: goals,
-                                 settings: settings, intelligence: intel, now: now)
+                                 settings: settings, intelligence: intel, extras: extras, now: now)
     }
     public func planImport(_ data: Data) throws -> Backup.Plan {
         Backup.plan(try Backup.parse(data), local: items, localEvents: events, localLists: lists, localGoals: goals)

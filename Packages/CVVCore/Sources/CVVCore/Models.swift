@@ -286,9 +286,18 @@ public struct UserData: Codable, Hashable, Sendable {
     public var seasonRatings: [String: Double]       // "1" → rating
     public var game: GameProgress?
     public var customPoster: String?
+    /// Permanent personal order within its category (imported list position). Sorting views never change it.
+    public var position: Int?
+    /// The title exactly as the user typed it in an imported list (never lost, even after metadata refreshes).
+    public var importTitle: String?
+    /// Which imported list it came from ("movies" / "shows") — kept even if the item is reclassified.
+    public var importList: String?
     public var addedAt: Date
     public var updatedAt: Date
     public var statusChangedAt: Date?
+
+    /// Personal rating on the 5-star scale (half stars). Stored internally as 0–10.
+    public var stars: Double? { rating.map { $0 / 2 } }
 
     public init(now: Date = Date()) {
         hidden = false; favorite = false; criteria = [:]; ratingHistory = []; review = ""; notes = ""; tags = []; mood = ""
@@ -305,6 +314,7 @@ public struct UserData: Codable, Hashable, Sendable {
         favoriteQuotes = c.v(.favoriteQuotes, []); favoritePeople = c.v(.favoritePeople, []); interest = c.o(.interest)
         episodeNotes = c.v(.episodeNotes, [:]); seasonRatings = c.v(.seasonRatings, [:]); game = c.o(.game)
         customPoster = c.o(.customPoster)
+        position = c.o(.position); importTitle = c.o(.importTitle); importList = c.o(.importList)
         let epoch = Date(timeIntervalSince1970: 0)
         addedAt = c.v(.addedAt, epoch); updatedAt = c.v(.updatedAt, addedAt); statusChangedAt = c.o(.statusChangedAt)
     }
@@ -423,6 +433,44 @@ public struct CustomList: Codable, Hashable, Sendable, Identifiable {
         rest.insert(contentsOf: moving, at: min(max(0, to - before), rest.count))
         itemIDs = rest
     }
+}
+
+// MARK: - Profile (local only, never uploaded)
+
+public struct UserProfile: Codable, Hashable, Sendable {
+    public enum Section: String, Codable, CaseIterable, Sendable {
+        case favorites, genres, activity, reviews, lists, diary, stats, recap, taste
+    }
+    public var displayName: String
+    public var username: String
+    public var bio: String
+    public var avatarJPEG: Data?
+    public var coverJPEG: Data?
+    public var favoriteMovies: [String]     // up to 4 item ids, in order
+    public var favoriteShows: [String]
+    public var favoriteGames: [String]
+    public var favoriteGenres: [String]
+    public var hiddenSections: [Section]
+    public var updatedAt: Date
+
+    public init() {
+        displayName = ""; username = ""; bio = ""; favoriteMovies = []; favoriteShows = []; favoriteGames = []
+        favoriteGenres = []; hiddenSections = []; updatedAt = Date(timeIntervalSince1970: 0)
+    }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        displayName = c.v(.displayName, ""); username = c.v(.username, ""); bio = c.v(.bio, "")
+        avatarJPEG = c.o(.avatarJPEG); coverJPEG = c.o(.coverJPEG)
+        favoriteMovies = c.v(.favoriteMovies, []); favoriteShows = c.v(.favoriteShows, []); favoriteGames = c.v(.favoriteGames, [])
+        favoriteGenres = c.v(.favoriteGenres, []); hiddenSections = c.v(.hiddenSections, [])
+        updatedAt = c.v(.updatedAt, Date(timeIntervalSince1970: 0))
+    }
+    public func favorites(_ k: MediaKind) -> [String] { k == .movie ? favoriteMovies : k == .tv ? favoriteShows : favoriteGames }
+    public mutating func setFavorites(_ k: MediaKind, _ ids: [String]) {
+        let v = Array(ids.prefix(4))
+        switch k { case .movie: favoriteMovies = v; case .tv: favoriteShows = v; case .game: favoriteGames = v }
+    }
+    public func shows(_ s: Section) -> Bool { !hiddenSections.contains(s) }
 }
 
 // MARK: - Goals

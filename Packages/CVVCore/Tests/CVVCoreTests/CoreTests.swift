@@ -128,7 +128,9 @@ final class TrackingTests: XCTestCase {
         var schema = RatingSchema.default
         RatingEngine.rate(&it, overall: nil, criteria: ["story": 9.26, "gameplay": 7], schema: schema, now: date("2024-01-01"))
         XCTAssertEqual(it.user.criteria["story"], 9.5)
-        XCTAssertEqual(it.user.rating, 8.5, "unweighted mean of 9.5 and 7 = 8.25 → 8.5")
+        XCTAssertNil(it.user.rating, "criteria alone never set the overall rating (kept separate)")
+        XCTAssertEqual(it.user.ratingHistory.last?.weighted, 8.25)
+        RatingEngine.rate(&it, overall: 8.5, criteria: it.user.criteria, schema: schema, now: date("2024-01-02"))
         let original = it.user.ratingHistory.last!
         // The user doubles the story weight later.
         var c = schema.game; c[0].weight = 2; schema.set(.game, c)
@@ -139,7 +141,8 @@ final class TrackingTests: XCTestCase {
         XCTAssertEqual(it.user.ratingHistory.last, original)
         RatingEngine.rate(&it, overall: 10.7, criteria: it.user.criteria, schema: schema, now: date("2024-02-01"))
         XCTAssertEqual(it.user.rating, 10)
-        XCTAssertEqual(it.user.ratingHistory.count, 2)
+        XCTAssertEqual(it.user.ratingHistory.count, 3)
+        XCTAssertEqual(it.user.stars, 5)
     }
 
     func testDuplicatesAndRemakes() {

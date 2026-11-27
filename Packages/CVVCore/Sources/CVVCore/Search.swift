@@ -38,7 +38,7 @@ public enum TextNorm {
 // MARK: - Library filter (used by the library, smart lists and natural-language search)
 
 public enum SortKey: String, Codable, Sendable, CaseIterable {
-    case recentlyUpdated, recentlyAdded, title, rating, releaseDate, runtime, playtime, externalScore
+    case myOrder, recentlyUpdated, recentlyAdded, title, rating, releaseDate, runtime, playtime, externalScore
 }
 
 public struct LibraryFilter: Codable, Hashable, Sendable {
@@ -62,7 +62,7 @@ public struct LibraryFilter: Codable, Hashable, Sendable {
     public var notFinished = false            // "I haven't watched/played"
     public var finishedOnly = false
     public var includeHidden = false
-    public var sort: SortKey = .recentlyUpdated
+    public var sort: SortKey = .myOrder
     public var ascending = false
 
     public init() {}
@@ -74,7 +74,7 @@ public struct LibraryFilter: Codable, Hashable, Sendable {
         minExternalScore = c.o(.minExternalScore); yearFrom = c.o(.yearFrom); yearTo = c.o(.yearTo); maxRuntime = c.o(.maxRuntime)
         minRuntime = c.o(.minRuntime); favoritesOnly = c.v(.favoritesOnly, false); highlyRated = c.v(.highlyRated, false)
         notFinished = c.v(.notFinished, false); finishedOnly = c.v(.finishedOnly, false); includeHidden = c.v(.includeHidden, false)
-        sort = c.v(.sort, .recentlyUpdated); ascending = c.v(.ascending, false)
+        sort = c.v(.sort, .myOrder); ascending = c.v(.ascending, false)
     }
 
     public var isEmpty: Bool { self == LibraryFilter() }
@@ -128,10 +128,26 @@ public struct LibraryFilter: Codable, Hashable, Sendable {
         case .runtime: sorted = f.sorted { ($0.meta.runtime ?? 0) > ($1.meta.runtime ?? 0) }
         case .playtime: sorted = f.sorted { (playMinutes[$0.id] ?? 0) > (playMinutes[$1.id] ?? 0) }
         case .externalScore: sorted = f.sorted { ($0.meta.externalScore ?? -1) > ($1.meta.externalScore ?? -1) }
+        case .myOrder: sorted = LibraryFilter.myOrder(f)
         case .recentlyAdded: sorted = f.sorted { $0.user.addedAt > $1.user.addedAt }
         case .recentlyUpdated: sorted = f.sorted { $0.user.updatedAt > $1.user.updatedAt }
         }
         return ascending ? sorted.reversed() : sorted
+    }
+
+    /// The user's personal order: categories in Movies → TV → Games order, each by its permanent position;
+    /// items without a position follow, oldest added first. Never alphabetic, never by date or popularity.
+    public static func myOrder(_ items: [MediaItem]) -> [MediaItem] {
+        let rank: [MediaKind: Int] = [.movie: 0, .tv: 1, .game: 2]
+        return items.sorted { a, b in
+            if a.kind != b.kind { return rank[a.kind]! < rank[b.kind]! }
+            switch (a.user.position, b.user.position) {
+            case let (x?, y?): return x != y ? x < y : a.user.addedAt < b.user.addedAt
+            case (.some, nil): return true
+            case (nil, .some): return false
+            default: return a.user.addedAt < b.user.addedAt
+            }
+        }
     }
 }
 

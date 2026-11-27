@@ -195,7 +195,7 @@ public enum RatingEngine {
         let w = weighted(crit, schema: schema.criteria(item.kind))
         item.user.ratingHistory.append(RatingRecord(date: now, overall: o, criteria: crit, weighted: w))
         if item.user.ratingHistory.count > 50 { item.user.ratingHistory.removeFirst(item.user.ratingHistory.count - 50) }
-        item.user.rating = o ?? w.map(snap)
+        item.user.rating = o          // the overall rating is always the user's own; criteria never set it
         item.user.criteria = crit
         item.user.ratingDate = now
         item.user.updatedAt = now

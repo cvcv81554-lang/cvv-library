@@ -31,6 +31,8 @@ public struct BackupPayload: Sendable {
     public var goals: [Goal]
     public var settings: [String: JSONValue]
     public var intelligence: [String: JSONValue]
+    /// Profile, import review queue and last import report (absent in older backups).
+    public var extras: [String: JSONValue] = [:]
     /// Raw JSON of each item/event from the file, so unknown fields survive the import.
     public var rawItems: [String: JSONValue]
     public var rawEvents: [String: JSONValue]
@@ -48,11 +50,11 @@ public enum Backup {
 
     /// `items`/`events` are the stored JSON documents (so fields unknown to this version are exported too).
     public static func export(items: [JSONValue], events: [JSONValue], lists: [CustomList], goals: [Goal],
-                              settings: [String: JSONValue], intelligence: [String: JSONValue], now: Date = Date()) throws -> Data {
+                              settings: [String: JSONValue], intelligence: [String: JSONValue], extras: [String: JSONValue] = [:], now: Date = Date()) throws -> Data {
         let enc = Store.encoder
         var safeSettings = settings
         for k in secretSettings { safeSettings[k] = nil }
-        let root: JSONValue = .object([
+        var obj: [String: JSONValue] = [
             "app": .string(app), "v": .int(Int64(version)), "exportedAt": .int(Int64(now.timeIntervalSince1970 * 1000)),
             "items": .array(items),
             "events": .array(events),
@@ -60,8 +62,9 @@ public enum Backup {
             "goals": try JSONValue.parse(enc.encode(goals)),
             "settings": .object(safeSettings),
             "intelligence": .object(intelligence),
-        ])
-        return try root.encoded(sorted: true)
+        ]
+        for (k, v) in extras where obj[k] == nil { obj[k] = v }
+        return try JSONValue.object(obj).encoded(sorted: true)
     }
 
     // MARK: Encryption
@@ -133,7 +136,9 @@ public enum Backup {
         for k in secretSettings { settings[k] = nil }
         let exported = j["exportedAt"]?.number.map { Date(timeIntervalSince1970: $0 / 1000) }
         return BackupPayload(items: outItems, events: outEvents, lists: lists, goals: goals, settings: settings,
-                             intelligence: j["intelligence"]?.object ?? [:], rawItems: rawItems, rawEvents: rawEvents,
+                             intelligence: j["intelligence"]?.object ?? [:],
+                             extras: ["profile", "importQueue", "importReport"].reduce(into: [String: JSONValue]()) { acc, k in if let v = j[k] { acc[k] = v } },
+                             rawItems: rawItems, rawEvents: rawEvents,
                              invalid: invalid, exportedAt: exported)
     }
 
@@ -299,6 +304,18 @@ extension Store {
         try saveEvents(plan.newEvents, overlay: plan.payload.rawEvents)
         try set("lists", plan.lists)
         try set("goals", plan.goals)
+        // Profile: the newer one wins. Review queue: union by id. Report: kept if none locally.
+        if let pv = plan.payload.extras["profile"], let inc = try? Store.decoder.decode(UserProfile.self, from: pv.encoded()) {
+            let cur = get("profile", as: UserProfile.self)
+            if cur == nil || inc.updatedAt > cur!.updatedAt { try set("profile", inc) }
+        }
+        if let qv = plan.payload.extras["importQueue"], let inc = try? Store.decoder.decode([ImportReviewItem].self, from: qv.encoded()) {
+            var q = get("importQueue", as: [ImportReviewItem].self) ?? []
+            for r in inc where !q.contains(where: { $0.id == r.id }) { q.append(r) }
+            try set("importQueue", q)
+        }
+        if get("importReport", as: ImportReport.self) == nil, let rv = plan.payload.extras["importReport"],
+           let rep = try? Store.decoder.decode(ImportReport.self, from: rv.encoded()) { try set("importReport", rep) }
         let after = loadItems()
         return Backup.verify(plan: plan, before: before, after: after, eventsBefore: evBefore, eventsAfter: loadEvents().count,
                              listsBefore: listsBefore, listsAfter: plan.lists.count)
