@@ -5,19 +5,19 @@ final class ImportTests: XCTestCase {
     let seed = #"""
     {"app":"cvv-seed","v":1,"lists":{
       "movies":[
-        {"pos":1,"input":"Joker","kind":"movie","title":"Joker","year":2019,"resolution":"exact"},
-        {"pos":2,"input":"wonder","kind":"movie","title":"Wonder","year":2017,"resolution":"exact"},
-        {"pos":3,"input":"The mag","kind":"movie","title":"The mag","year":null,"resolution":"review","note":"unclear",
-         "candidates":[{"title":"The Meg","year":2018,"kind":"movie"}]},
-        {"pos":4,"input":"شمس المعارف","kind":"movie","title":"Sun of the Occult","titleAr":"شمس المعارف","year":2020,"resolution":"exact"},
+        {"pos":1,"input":"Heat","kind":"movie","title":"Heat","year":1995,"resolution":"exact"},
+        {"pos":2,"input":"ronin","kind":"movie","title":"Ronin","year":1998,"resolution":"exact"},
+        {"pos":3,"input":"The Thng","kind":"movie","title":"The Thng","year":null,"resolution":"review","note":"unclear",
+         "candidates":[{"title":"The Thing","year":1982,"kind":"movie"}]},
+        {"pos":4,"input":"وجدة","kind":"movie","title":"Wadjda","titleAr":"وجدة","year":2012,"resolution":"exact"},
         {"pos":5,"input":"Future Film","kind":"movie","title":"Future Film","year":2027,"release":"2027-07-01","resolution":"exact"},
-        {"pos":6,"input":"TRANSFSRITERS RISE OF THE BEASTS","kind":"movie","title":"Transformers: Rise of the Beasts","year":2023,"resolution":"typo","note":"spelling corrected"}
+        {"pos":6,"input":"ALEIN","kind":"movie","title":"Alien","year":1979,"resolution":"typo","note":"spelling corrected"}
       ],
       "shows":[
-        {"pos":1,"input":"Stringer Things","kind":"tv","title":"Stranger Things","year":2016,"resolution":"typo"},
-        {"pos":2,"input":"Elite","kind":"tv","title":"Elite","year":2018,"resolution":"exact"},
-        {"pos":3,"input":"DC Animation Prime Earth (Film series)","kind":"movie","title":"DC Animation","year":null,"resolution":"review",
-         "candidates":[{"title":"DC Animated Movie Universe","year":2013,"kind":"movie"}]}
+        {"pos":1,"input":"Breking Bad","kind":"tv","title":"Breaking Bad","year":2008,"resolution":"typo"},
+        {"pos":2,"input":"Lost","kind":"tv","title":"Lost","year":2004,"resolution":"exact"},
+        {"pos":3,"input":"Some Film Series","kind":"movie","title":"Some Film Series","year":null,"resolution":"review",
+         "candidates":[{"title":"A Film Collection","year":2013,"kind":"movie"}]}
       ]}}
     """#
 
@@ -36,15 +36,15 @@ final class ImportTests: XCTestCase {
 
         // Personal order, not alphabetical
         var f = LibraryFilter(); f.kinds = [.movie]
-        XCTAssertEqual(f.apply(lib.items).map { $0.user.importTitle! }, ["Joker", "wonder", "شمس المعارف", "TRANSFSRITERS RISE OF THE BEASTS"])
+        XCTAssertEqual(f.apply(lib.items).map { $0.user.importTitle! }, ["Heat", "ronin", "وجدة", "ALEIN"])
         f.kinds = [.tv]
-        XCTAssertEqual(f.apply(lib.items).map(\.title), ["Stranger Things", "Elite"])
+        XCTAssertEqual(f.apply(lib.items).map(\.title), ["Breaking Bad", "Lost"])
         // Statuses and original input kept; nothing invented
-        let joker = lib.item("imp-movies-001")!
-        XCTAssertEqual(joker.user.status, .watched); XCTAssertNil(joker.user.rating); XCTAssertTrue(lib.events.isEmpty)
+        let first = lib.item("imp-movies-001")!
+        XCTAssertEqual(first.user.status, .watched); XCTAssertNil(first.user.rating); XCTAssertTrue(lib.events.isEmpty)
         XCTAssertEqual(lib.item("imp-shows-001")?.user.status, .completed)
-        XCTAssertEqual(lib.item("imp-shows-001")?.user.importTitle, "Stringer Things")
-        XCTAssertEqual(lib.item("imp-movies-004")?.meta.localizedTitle, "شمس المعارف")
+        XCTAssertEqual(lib.item("imp-shows-001")?.user.importTitle, "Breking Bad")
+        XCTAssertEqual(lib.item("imp-movies-004")?.meta.localizedTitle, "وجدة")
         // Report
         let rep = lib.lastImportReport!
         XCTAssertEqual(rep.count(outcome: .added), 6); XCTAssertEqual(rep.count(outcome: .review), 3); XCTAssertEqual(rep.count(resolution: .typo), 2)
@@ -58,13 +58,13 @@ final class ImportTests: XCTestCase {
     func testImportIsIdempotentAndNeverOverwrites() throws {
         let entries = try PersonalImport.parse(Data(seed.utf8))
         let lib = Library(store: try Store(directory: tempDir()))
-        // The user already had Joker (added by hand, rated, no status).
-        try lib.add(movie("Joker", year: 2019, rating: 9, id: "mine"))
+        // The user already had Heat (added by hand, rated, no status).
+        try lib.add(movie("Heat", year: 1995, rating: 9, id: "mine"))
         try lib.applyPersonalImport(PersonalImport.plan(entries, library: lib.items, today: today))
         let mine = lib.item("mine")!
         XCTAssertEqual(mine.user.rating, 9, "existing data untouched")
         XCTAssertEqual(mine.user.position, 1); XCTAssertEqual(mine.user.status, .watched)
-        XCTAssertNil(lib.item("imp-movies-001"), "no duplicate Joker")
+        XCTAssertNil(lib.item("imp-movies-001"), "no duplicate")
         let count = lib.items.count
         let again = PersonalImport.plan(entries, library: lib.items, today: today)
         XCTAssertTrue(again.add.isEmpty)
@@ -81,11 +81,11 @@ final class ImportTests: XCTestCase {
         let q = lib.importQueue.first { $0.id == "imp-movies-003" }!
         try lib.resolveImport(q.id, candidate: q.entry.candidates[0], status: .watched)
         let meg = lib.item("imp-movies-003")!
-        XCTAssertEqual(meg.title, "The Meg"); XCTAssertEqual(meg.user.position, 3); XCTAssertEqual(meg.user.importTitle, "The mag")
+        XCTAssertEqual(meg.title, "The Thing"); XCTAssertEqual(meg.user.position, 3); XCTAssertEqual(meg.user.importTitle, "The Thng")
         try lib.skipImport("imp-movies-005")
         XCTAssertEqual(lib.importQueue.filter { !$0.resolved }.map(\.id), ["imp-shows-003"])
         var f = LibraryFilter(); f.kinds = [.movie]
-        XCTAssertEqual(f.apply(lib.items).prefix(4).map { $0.user.importTitle ?? "" }, ["Joker", "wonder", "The mag", "شمس المعارف"])
+        XCTAssertEqual(f.apply(lib.items).prefix(4).map { $0.user.importTitle ?? "" }, ["Heat", "ronin", "The Thng", "وجدة"])
         // Reclassified entry lands in movies after the movie list, original input kept.
         let dc = lib.importQueue.first { $0.id == "imp-shows-003" }!
         try lib.resolveImport(dc.id, candidate: dc.entry.candidates[0], status: .watched)
@@ -124,8 +124,8 @@ final class ImportTests: XCTestCase {
         let ambiguous = [SourceHit(source: "tmdb", sourceID: "1", kind: .movie, title: "Dune", year: 2021),
                          SourceHit(source: "tmdb", sourceID: "9", kind: .movie, title: "Dune", year: 2021)]
         XCTAssertNil(PersonalImport.pickMatch(ambiguous, for: it))
-        var ar = movie("Sun of the Occult", year: 2020); ar.meta.localizedTitle = "شمس المعارف"
-        XCTAssertEqual(PersonalImport.pickMatch([SourceHit(source: "tmdb", sourceID: "7", kind: .movie, title: "شمس المعارف", year: 2020)], for: ar)?.sourceID, "7")
+        var ar = movie("Wadjda", year: 2012); ar.meta.localizedTitle = "وجدة"
+        XCTAssertEqual(PersonalImport.pickMatch([SourceHit(source: "tmdb", sourceID: "7", kind: .movie, title: "وجدة", year: 2012)], for: ar)?.sourceID, "7")
     }
 
     func testYearRecapCountsOnlyThatYear() throws {
