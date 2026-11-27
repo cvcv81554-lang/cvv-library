@@ -84,6 +84,7 @@ struct PosterView: View {
     @Environment(AppModel.self) private var model
     let url: String?
     var kind: MediaKind = .movie
+    var title: String? = nil
     var corner: CGFloat = 10
     @State private var image: UIImage?
 
@@ -92,8 +93,15 @@ struct PosterView: View {
             if let image, !model.hideArtwork {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                LinearGradient(colors: [Theme.raised, Theme.charcoal], startPoint: .top, endPoint: .bottom)
-                Image(systemName: model.hideArtwork ? "eye.slash" : Theme.kindIcon(kind)).font(.system(size: 22)).foregroundStyle(Theme.faint)
+                // No artwork yet: a quiet typographic cover instead of an empty box.
+                LinearGradient(colors: [Theme.raised, Theme.surface], startPoint: .top, endPoint: .bottom)
+                VStack(spacing: 6) {
+                    Image(systemName: model.hideArtwork ? "eye.slash" : Theme.kindIcon(kind)).font(.system(size: 14)).foregroundStyle(Theme.faint)
+                    if let title, !model.hideArtwork, !model.privateMode {
+                        Text(title).font(Theme.font(12, .semibold)).foregroundStyle(Theme.text.opacity(0.8))
+                            .multilineTextAlignment(.center).lineLimit(4).minimumScaleFactor(0.6).padding(.horizontal, 6)
+                    }
+                }
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
@@ -177,27 +185,6 @@ final class SourceHub {
         var out = it
         out.meta = MetadataMerge.refresh(it.meta, with: fresh)
         return out
-    }
-
-    /// Candidates for Discover: recommendations seeded by the user's favorites, plus trending, top-rated and upcoming.
-    func discover(seeds: [MediaItem]) async -> SearchResult {
-        var r = SearchResult()
-        if let t = tmdb {
-            for s in seeds.filter({ $0.kind != .game && $0.meta.ids["tmdb"] != nil }).prefix(8) {
-                if let h = try? await t.recommendations(s.kind, id: s.meta.ids["tmdb"]!) { r.hits += h }
-            }
-            for k in [MediaKind.movie, .tv] {
-                do { r.hits += try await t.trending(k); r.hits += try await t.topRated(k) } catch { r.errors["TMDB"] = error.localizedDescription }
-            }
-            if let up = try? await t.upcomingMovies() { r.hits += up }
-        }
-        if let g = igdb {
-            for s in seeds.filter({ $0.kind == .game && $0.meta.ids["igdb"] != nil }).prefix(6) {
-                if let h = try? await g.similar(to: s.meta.ids["igdb"]!) { r.hits += h }
-            }
-            do { r.hits += try await g.topRated(); r.hits += try await g.upcoming() } catch { r.errors["IGDB"] = error.localizedDescription }
-        }
-        return r
     }
 
     /// "Test connection" in Settings.

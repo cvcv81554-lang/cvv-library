@@ -70,17 +70,6 @@ struct Base<C: View>: View {
     }
 }
 
-struct PickWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "cvv.pick", provider: Provider()) { e in
-            Base(title: T("اختيار اليوم", "Today’s Pick"), symbol: "sparkles") {
-                if let p = e.snap?.todaysPick { EntryView(e: p) } else { Empty(text: T("افتح التطبيق", "Open the app")) }
-            }
-        }
-        .configurationDisplayName("Today’s Pick").description(T("اقتراح اليوم من مكتبتك", "Today’s suggestion from your library")).supportedFamilies([.systemSmall, .systemMedium])
-    }
-}
-
 struct ContinueWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "cvv.continue", provider: Provider()) { e in
@@ -134,7 +123,6 @@ struct RecentWidget: Widget {
 @main
 struct CVVWidgets: WidgetBundle {
     var body: some Widget {
-        PickWidget()
         ContinueWidget()
         UpcomingWidget()
         GoalWidget()

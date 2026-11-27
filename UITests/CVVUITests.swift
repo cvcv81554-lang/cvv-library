@@ -11,43 +11,62 @@ final class CVVUITests: XCTestCase {
         return app
     }
 
-    func testEnglishAddManualMovieThenFindItInLibrary() {
-        let app = launch("en")
-        XCTAssertTrue(app.buttons["Home"].waitForExistence(timeout: 10))
-        for tab in ["My Library", "Discover", "Journal", "Statistics", "Intelligence"] { XCTAssertTrue(app.buttons[tab].exists, "tab \(tab) missing") }
+    func tab(_ app: XCUIApplication, _ name: String) -> XCUIElement { app.tabBars.buttons[name] }
 
-        app.buttons["Quick Add"].tap()
+    func addManual(_ app: XCUIApplication, _ title: String) {
+        app.navigationBars.buttons["Add"].firstMatch.tap()
         app.buttons["Add manually (offline)"].tap()
-        let title = app.textFields["Title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
-        title.tap(); title.typeText("UITest Movie")
-        app.navigationBars.buttons["Add"].tap()
+        let field = app.textFields["Title"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap(); field.typeText(title)
+        app.navigationBars["Manual item"].buttons["Add"].tap()
         app.buttons["Done"].firstMatch.tap()
+    }
 
-        app.buttons["My Library"].tap()
-        XCTAssertTrue(app.staticTexts["UITest Movie"].waitForExistence(timeout: 5))
-        app.staticTexts["UITest Movie"].tap()
-        XCTAssertTrue(app.buttons["Watched today"].waitForExistence(timeout: 5))
-        app.buttons["Watched today"].tap()
+    func testNavigationAddRateLogAndSeeActivity() {
+        let app = launch("en")
+        for t in ["Home", "Library", "Search", "Activity", "Profile"] { XCTAssertTrue(tab(app, t).waitForExistence(timeout: 10), "tab \(t) missing") }
+        XCTAssertFalse(app.tabBars.buttons["Discover"].exists, "Discover was removed")
 
-        app.buttons["Journal"].tap()
-        XCTAssertTrue(app.staticTexts["UITest Movie"].waitForExistence(timeout: 5), "the viewing appears in the journal")
+        addManual(app, "UITest Movie")
+        tab(app, "Library").tap()
+        XCTAssertTrue(app.staticTexts["UITest Movie"].firstMatch.waitForExistence(timeout: 5))
+        app.staticTexts["UITest Movie"].firstMatch.tap()
+
+        // Rate with one tap on the stars (adjustable element), then check the label.
+        let stars = app.otherElements["Your rating"]
+        XCTAssertTrue(stars.waitForExistence(timeout: 5))
+        stars.swipeRight()
+        stars.tap()
+        XCTAssertNotEqual(stars.value as? String, "Not rated")
+
+        // Favorite is separate from the rating.
+        app.buttons["Add to favorites"].tap()
+        XCTAssertTrue(app.buttons["Remove favorite"].waitForExistence(timeout: 3))
+
+        app.buttons["Log a viewing"].tap()
+        app.navigationBars.buttons["Save"].tap()
+
+        tab(app, "Activity").tap()
+        XCTAssertTrue(app.staticTexts["UITest Movie"].firstMatch.waitForExistence(timeout: 5), "the viewing appears in the diary")
+
+        tab(app, "Profile").tap()
+        XCTAssertTrue(app.staticTexts["Favorite films"].waitForExistence(timeout: 5))
     }
 
     func testArabicIsRightToLeft() {
         let app = launch("ar")
-        let home = app.buttons["الرئيسية"]
+        let home = tab(app, "الرئيسية")
         XCTAssertTrue(home.waitForExistence(timeout: 10))
-        let library = app.buttons["مكتبتي"]
+        let library = tab(app, "المكتبة")
         XCTAssertTrue(library.exists)
-        // In RTL the first tab (Home) sits to the right of the second.
-        XCTAssertGreaterThan(home.frame.minX, library.frame.minX)
+        XCTAssertGreaterThan(home.frame.minX, library.frame.minX, "first tab sits on the right in RTL")
     }
 
     func testSearchShowsUnderstoodFilters() {
         let app = launch("en")
-        XCTAssertTrue(app.buttons["Search"].waitForExistence(timeout: 10))
-        app.buttons["Search"].tap()
+        XCTAssertTrue(tab(app, "Search").waitForExistence(timeout: 10))
+        tab(app, "Search").tap()
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap(); field.typeText("dark psychological movies before 2015")

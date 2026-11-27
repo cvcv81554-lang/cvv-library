@@ -65,7 +65,7 @@ struct StatsView: View {
                 if !s.ratingDistribution.isEmpty {
                     chartCard(L("توزيع التقييمات", "Rating distribution")) {
                         Chart(s.ratingDistribution.sorted { $0.key < $1.key }, id: \.key) { row in
-                            BarMark(x: .value("Rating", fmt1(row.key)), y: .value("Count", row.value)).foregroundStyle(Theme.wine)
+                            BarMark(x: .value("Rating", "★" + starsText(row.key / 2)), y: .value("Count", row.value)).foregroundStyle(Theme.star)
                         }
                         .frame(height: 150)
                     }
@@ -154,7 +154,7 @@ struct StatsView: View {
     }
 
     @ViewBuilder private var tasteEvolution: some View {
-        let dims = TasteDNA.dimensions(model.profile).filter { $0.trend != nil }
+        let dims = TasteDNA.dimensions(model.taste).filter { $0.trend != nil }
         if !dims.isEmpty {
             Card {
                 Text(L("تطور الذوق (آخر 12 شهرًا مقابل ما قبلها)", "Taste evolution (last 12 months vs before)")).font(Theme.font(14, .bold))

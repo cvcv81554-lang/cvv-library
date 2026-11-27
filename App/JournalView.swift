@@ -1,11 +1,11 @@
 import SwiftUI
 import CVVCore
 
-struct JournalView: View {
+/// Activity: the diary (grouped by month), a year heatmap with streaks, and goals.
+struct ActivityView: View {
     @Environment(AppModel.self) private var model
-    @State private var mode = 0         // 0 diary, 1 calendar, 2 summaries, 3 goals
+    @State private var mode = 0
     @State private var kind: MediaKind?
-    @State private var selectedDay: String?
     @State private var showGoal = false
 
     var body: some View {
@@ -13,66 +13,158 @@ struct JournalView: View {
         let ev = model.events.filter { kind == nil || kinds[$0.itemID] == kind }
         VStack(spacing: 0) {
             Picker("", selection: $mode) {
-                Text(L("اليوميات", "Diary")).tag(0); Text(L("التقويم", "Calendar")).tag(1); Text(L("الملخصات", "Summaries")).tag(2); Text(L("الأهداف", "Goals")).tag(3)
+                Text(L("اليوميات", "Diary")).tag(0); Text(L("التقويم", "Calendar")).tag(1); Text(L("الأهداف", "Goals")).tag(2)
             }
-            .pickerStyle(.segmented).padding(.horizontal, 16).padding(.bottom, 8)
-            if mode != 3 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        Button { kind = nil } label: { Chip(text: L("الكل", "All"), selected: kind == nil) }.buttonStyle(.plain)
-                        ForEach(MediaKind.allCases) { k in Button { kind = k } label: { Chip(text: Theme.kindName(k, plural: true), selected: kind == k) }.buttonStyle(.plain) }
-                    }
-                    .padding(.horizontal, 16)
+            .pickerStyle(.segmented).padding(.horizontal, Theme.s4)
+            if mode != 2 {
+                Picker(L("الفئة", "Category"), selection: $kind) {
+                    Text(L("الكل", "All")).tag(MediaKind?.none)
+                    ForEach(MediaKind.allCases) { Text(Theme.kindName($0, plural: true)).tag(MediaKind?.some($0)) }
                 }
-                .padding(.bottom, 8)
+                .pickerStyle(.segmented).padding(.horizontal, Theme.s4).padding(.top, Theme.s2)
             }
             switch mode {
-            case 0: DiaryList(events: ev, onlyDay: nil)
-            case 1: calendar(ev)
-            case 2: SummariesView(events: ev)
+            case 0: DiaryList(events: ev)
+            case 1: CalendarView(events: ev)
             default: goals
             }
         }
+        .padding(.top, Theme.s2)
         .screenBackground()
+        .navigationTitle(L("النشاط", "Activity"))
         .sheet(isPresented: $showGoal) { GoalEditor() }
-    }
-
-    private func calendar(_ ev: [ActivityEvent]) -> some View {
-        let streak = Journal.streaks(ev)
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    StatTile(value: "\(streak.current)", label: L("السلسلة الحالية", "Current streak"), icon: "flame")
-                    StatTile(value: "\(streak.longest)", label: L("أطول سلسلة", "Longest streak"), icon: "trophy")
-                    StatTile(value: "\(Set(ev.map { Day.key($0.date) }).count)", label: L("أيام نشطة", "Active days"), icon: "calendar")
-                }
-                .padding(.horizontal, 16)
-                Card {
-                    Text(L("نشاط آخر سنة", "Last 12 months")).font(Theme.font(14, .bold))
-                    Heatmap(events: ev, selected: $selectedDay)
-                    Text(L("اضغط مربعًا لعرض اليوم.", "Tap a square to see that day.")).font(Theme.font(11)).foregroundStyle(Theme.faint)
-                }
-                .padding(.horizontal, 16)
-                if let d = selectedDay {
-                    SectionTitle(title: d)
-                    DiaryList(events: ev, onlyDay: d, embedded: true)
-                }
-            }
-            .padding(.vertical, 8)
-        }
     }
 
     private var goals: some View {
         List {
-            Button { showGoal = true } label: { Label(L("هدف جديد", "New goal"), systemImage: "plus.circle") }
-            if model.goals.isEmpty { Text(L("حدد أهدافًا مثل «50 فيلمًا هذه السنة» أو «10 ساعات لعب هذا الشهر».", "Set goals like “50 movies this year” or “10 hours played this month”.")).foregroundStyle(Theme.muted) }
+            Button { showGoal = true } label: { Label(L("هدف جديد", "New goal"), systemImage: "plus") }
+            if model.goals.isEmpty { Text(L("مثل «50 فيلمًا هذه السنة» أو «10 ساعات لعب هذا الشهر».", "Like “50 movies this year” or “10 hours played this month”.")).foregroundStyle(Theme.muted) }
             ForEach(model.goals) { g in
-                GoalRow(goal: g).listRowBackground(Color.clear)
+                GoalRow(goal: g)
                     .swipeActions { Button(role: .destructive) { model.perform { try $0.deleteGoal(g.id) } } label: { Label(L("حذف", "Delete"), systemImage: "trash") } }
             }
         }
-        .scrollContentBackground(.hidden)
+        .plainList()
     }
+}
+
+struct GoalRow: View {
+    @Environment(AppModel.self) private var model
+    let goal: Goal
+    var body: some View {
+        let p = Journal.progress(goal, items: model.items, events: model.events)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(GoalText.title(goal)).font(Theme.font(14, .semibold))
+                Spacer()
+                Text("\(p) / \(goal.target)").font(Theme.font(13, .bold)).foregroundStyle(p >= goal.target ? Theme.ok : Theme.accent)
+            }
+            ProgressBar(value: Double(p) / Double(max(1, goal.target)), color: p >= goal.target ? Theme.ok : Theme.accent)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Diary grouped by month, newest first. Consecutive episodes of one show on one day collapse into one row.
+struct DiaryList: View {
+    @Environment(AppModel.self) private var model
+    let events: [ActivityEvent]
+    var body: some View {
+        let months = Dictionary(grouping: events) { String(Day.key($0.date).prefix(7)) }.sorted { $0.key > $1.key }
+        if events.isEmpty {
+            EmptyStateView(icon: "calendar", title: L("لا نشاط بعد", "No activity yet"),
+                           message: L("سجّل مشاهدة أو حلقة أو جلسة لعب لتظهر هنا. لا نضيف تواريخ من عندنا.", "Log a viewing, an episode or a play session to see it here. Dates are never invented."))
+            Spacer()
+        } else {
+            List {
+                ForEach(months.prefix(36), id: \.key) { month, evs in
+                    Section(monthTitle(month)) {
+                        ForEach(groups(evs.sorted { $0.date > $1.date }), id: \.first!.id) { g in
+                            if let it = model.item(g[0].itemID) {
+                                DiaryEntry(events: g, item: it)
+                            }
+                        }
+                    }
+                }
+            }
+            .plainList()
+        }
+    }
+    private func monthTitle(_ ym: String) -> String {
+        guard let d = Day.parse(ym + "-01") else { return ym }
+        let f = DateFormatter(); f.locale = Locale(identifier: Lang.isArabic ? "ar" : "en"); f.calendar = Calendar(identifier: .gregorian); f.dateFormat = "MMMM yyyy"
+        return f.string(from: d)
+    }
+    private func groups(_ ev: [ActivityEvent]) -> [[ActivityEvent]] {
+        var out: [[ActivityEvent]] = []
+        for e in ev {
+            if e.kind == .episode, let last = out.last, last[0].kind == .episode, last[0].itemID == e.itemID, Day.key(last[0].date) == Day.key(e.date) { out[out.count - 1].append(e) }
+            else { out.append([e]) }
+        }
+        return out
+    }
+}
+
+struct DiaryEntry: View {
+    @Environment(AppModel.self) private var model
+    let events: [ActivityEvent]
+    let item: MediaItem
+    @State private var edit: ActivityEvent?
+    var body: some View {
+        let e = events[0]
+        HStack(spacing: Theme.s3) {
+            VStack(spacing: 0) {
+                Text("\(Day.cal.component(.day, from: e.date))").font(Theme.font(18, .bold))
+                Text(weekday(e.date)).font(Theme.font(10)).foregroundStyle(Theme.muted)
+            }
+            .frame(width: 34)
+            ActivityRow(event: e, item: item, count: events.count)
+            if e.rewatch { Image(systemName: "arrow.counterclockwise").font(.system(size: 11)).foregroundStyle(Theme.accent).accessibilityLabel(L("إعادة", "Rewatch")) }
+        }
+        .contextMenu {
+            if events.count == 1 { Button(L("تصحيح", "Correct")) { edit = e } }
+            Button(L("حذف من اليوميات", "Delete from diary"), role: .destructive) { let ids = events.map(\.id); model.perform { try $0.removeEvents(ids) } }
+        }
+        .sheet(item: $edit) { ev in LogEventSheet(item: item, kind: ev.kind, existing: ev) }
+    }
+    private func weekday(_ d: Date) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: Lang.isArabic ? "ar" : "en"); f.dateFormat = "EEE"; return f.string(from: d)
+    }
+}
+
+struct CalendarView: View {
+    let events: [ActivityEvent]
+    @State private var selected: String?
+    var body: some View {
+        let streak = Journal.streaks(events)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.s5) {
+                HStack {
+                    StatTile(value: "\(streak.current)", label: L("السلسلة الحالية", "Current streak"))
+                    StatTile(value: "\(streak.longest)", label: L("أطول سلسلة", "Longest streak"))
+                    StatTile(value: "\(Set(events.map { Day.key($0.date) }).count)", label: L("أيام نشطة", "Active days"))
+                }
+                .padding(.horizontal, Theme.s4)
+                VStack(alignment: .leading, spacing: Theme.s2) {
+                    SectionHeader(title: L("آخر 12 شهرًا", "Last 12 months"))
+                    Heatmap(events: events, selected: $selected).padding(.horizontal, Theme.s4)
+                }
+                if let d = selected {
+                    let dayEv = events.filter { Day.key($0.date) == d }
+                    SectionHeader(title: Day.parse(d).map { dateText($0, style: .full) } ?? d)
+                    if dayEv.isEmpty { Text(L("لا نشاط في هذا اليوم.", "Nothing on this day.")).font(Theme.caption).foregroundStyle(Theme.faint).padding(.horizontal, Theme.s4) }
+                    ForEach(dayEv) { e in DayEventRow(event: e).padding(.horizontal, Theme.s4) }
+                }
+            }
+            .padding(.vertical, Theme.s3)
+        }
+    }
+}
+
+private struct DayEventRow: View {
+    @Environment(AppModel.self) private var model
+    let event: ActivityEvent
+    var body: some View { if let it = model.item(event.itemID) { ActivityRow(event: event, item: it) } }
 }
 
 /// GitHub-style activity grid (weeks as columns, oldest first).
@@ -91,7 +183,7 @@ struct Heatmap: View {
                             if i < days.count {
                                 let c = days[i].count
                                 RoundedRectangle(cornerRadius: 2)
-                                    .fill(c == 0 ? Color.white.opacity(0.06) : Theme.gold.opacity(0.25 + 0.75 * Double(c) / Double(maxC)))
+                                    .fill(c == 0 ? Color.white.opacity(0.06) : Theme.accent.opacity(0.25 + 0.75 * Double(c) / Double(maxC)))
                                     .frame(width: 11, height: 11)
                                     .overlay(RoundedRectangle(cornerRadius: 2).stroke(selected == days[i].day ? Color.white : .clear, lineWidth: 1))
                                     .onTapGesture { selected = days[i].day }
@@ -104,122 +196,6 @@ struct Heatmap: View {
             .environment(\.layoutDirection, .leftToRight)
         }
         .defaultScrollAnchor(.trailing)
-    }
-}
-
-struct DiaryList: View {
-    @Environment(AppModel.self) private var model
-    let events: [ActivityEvent]
-    let onlyDay: String?
-    var embedded = false
-    var body: some View {
-        let days = Journal.days(onlyDay == nil ? events : events.filter { Day.key($0.date) == onlyDay })
-        let content = ForEach(days.prefix(onlyDay == nil ? 120 : 1)) { d in
-            VStack(alignment: .leading, spacing: 8) {
-                Text(Day.parse(d.day).map { dateText($0, style: .full) } ?? d.day).font(Theme.font(13, .bold)).foregroundStyle(Theme.gold).padding(.horizontal, 16)
-                ForEach(groupEpisodes(d.events), id: \.first!.id) { group in DiaryEntry(events: group).padding(.horizontal, 16) }
-            }
-        }
-        if embedded {
-            VStack(alignment: .leading, spacing: 16) { content }
-        } else if days.isEmpty {
-            EmptyStateView(icon: "calendar", title: L("اليوميات فارغة", "Your journal is empty"), message: L("سجّل مشاهدة أو حلقة أو جلسة لعب لتظهر هنا.", "Log a viewing, an episode or a play session to see it here."))
-            Spacer()
-        } else {
-            ScrollView { LazyVStack(alignment: .leading, spacing: 18) { content }.padding(.vertical, 8) }
-        }
-    }
-    /// Consecutive episodes of the same show on the same day become one entry.
-    private func groupEpisodes(_ ev: [ActivityEvent]) -> [[ActivityEvent]] {
-        var out: [[ActivityEvent]] = []
-        for e in ev {
-            if e.kind == .episode, let last = out.last, last.first?.kind == .episode, last.first?.itemID == e.itemID { out[out.count - 1].append(e) }
-            else { out.append([e]) }
-        }
-        return out
-    }
-}
-
-struct DiaryEntry: View {
-    @Environment(AppModel.self) private var model
-    let events: [ActivityEvent]
-    @State private var edit: ActivityEvent?
-    var body: some View {
-        let e = events[0]
-        if let it = model.item(e.itemID) {
-            NavigationLink(value: Route.item(it.id)) {
-                HStack(spacing: 12) {
-                    PosterView(url: it.poster, kind: it.kind, corner: 6).frame(width: 40, height: 60)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(model.privateMode ? "••••" : it.displayTitle).font(Theme.font(14, .semibold)).lineLimit(1)
-                        Text(describe(e, it)).font(Theme.font(12)).foregroundStyle(Theme.muted).lineLimit(2)
-                        if !e.note.isEmpty { Text(e.note).font(Theme.font(12)).lineLimit(2) }
-                        if !e.favoriteMoment.isEmpty { Text("★ " + e.favoriteMoment).font(Theme.font(11)).foregroundStyle(Theme.gold).lineLimit(1) }
-                    }
-                    Spacer()
-                    if let r = it.user.rating { ScoreBadge(value: r) }
-                }
-                .cardStyle()
-            }
-            .buttonStyle(.plain)
-            .contextMenu {
-                if events.count == 1 { Button(L("تصحيح السجل", "Correct entry")) { edit = e } }
-                Button(L("حذف", "Delete"), role: .destructive) { let ids = events.map(\.id); model.perform { try $0.removeEvents(ids) } }
-            }
-            .sheet(item: $edit) { ev in LogEventSheet(item: it, kind: ev.kind, existing: ev) }
-        }
-    }
-    private func describe(_ e: ActivityEvent, _ it: MediaItem) -> String {
-        switch e.kind {
-        case .watch: return e.rewatch ? L("أعاد المشاهدة", "Rewatched") : L("شاهد الفيلم", "Watched")
-        case .episode:
-            let keys = events.compactMap(\.episodeKey).sorted()
-            if keys.count == 1, let k = keys.first { return L("حلقة م\(k.season) ح\(k.number)", "Episode S\(k.season)E\(k.number)") }
-            return L("\(keys.count) حلقات", "\(keys.count) episodes") + (keys.first.map { L(" (من م\($0.season)ح\($0.number))", " (from S\($0.season)E\($0.number))") } ?? "")
-        case .play: return L("لعب ", "Played ") + hoursText(e.minutes ?? 0) + (e.platform.map { " · \($0)" } ?? "")
-        case .complete: return L("أكمله 🎉", "Completed 🎉")
-        case .note: return L("ملاحظة", "Note")
-        }
-    }
-}
-
-struct SummariesView: View {
-    @Environment(AppModel.self) private var model
-    let events: [ActivityEvent]
-    @State private var period = 1  // 0 week, 1 month, 2 year
-    @State private var offset = 0
-    var body: some View {
-        let comp: Calendar.Component = period == 0 ? .weekOfYear : period == 1 ? .month : .year
-        let anchor = Day.cal.date(byAdding: comp, value: -offset, to: Date())!
-        let iv = Day.cal.dateInterval(of: comp, for: anchor)!
-        let s = Journal.summary(events, from: iv.start, to: iv.end)
-        let f: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: Lang.isArabic ? "ar" : "en"); f.calendar = Calendar(identifier: .gregorian)
-            f.dateFormat = period == 2 ? "yyyy" : period == 1 ? "MMMM yyyy" : "d MMM yyyy"; return f }()
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Picker("", selection: $period) { Text(L("أسبوعي", "Weekly")).tag(0); Text(L("شهري", "Monthly")).tag(1); Text(L("سنوي", "Yearly")).tag(2) }
-                    .pickerStyle(.segmented).onChange(of: period) { _, _ in offset = 0 }
-                HStack {
-                    Button { offset += 1 } label: { Image(systemName: "chevron.backward") }
-                    Spacer()
-                    Text(f.string(from: iv.start)).font(Theme.font(16, .bold))
-                    Spacer()
-                    Button { offset = max(0, offset - 1) } label: { Image(systemName: "chevron.forward") }.disabled(offset == 0)
-                }
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    StatTile(value: "\(s.moviesWatched)", label: L("مشاهدات أفلام", "Movie viewings"), icon: "film")
-                    StatTile(value: "\(s.episodes)", label: L("حلقات", "Episodes"), icon: "tv")
-                    StatTile(value: hoursText(s.playMinutes), label: L("وقت اللعب", "Playtime"), icon: "gamecontroller")
-                    StatTile(value: "\(s.completed)", label: L("أعمال مكتملة", "Completed"), icon: "checkmark.seal")
-                    StatTile(value: "\(s.activeDays)", label: L("أيام نشطة", "Active days"), icon: "calendar")
-                }
-                if !s.topItemIDs.isEmpty {
-                    Text(L("الأكثر حضورًا", "Most time spent")).font(Theme.font(14, .bold))
-                    ForEach(s.topItemIDs, id: \.self) { id in if let it = model.item(id) { LibraryRow(item: it) } }
-                }
-            }
-            .padding(16)
-        }
     }
 }
 

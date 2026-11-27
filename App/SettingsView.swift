@@ -21,14 +21,15 @@ struct SettingsView: View {
                     NavigationLink { NotificationSettings() } label: { Label(L("الإشعارات", "Notifications"), systemImage: "bell") }
                     NavigationLink { RatingSettings() } label: { Label(L("معايير التقييم وأوزانها", "Rating criteria & weights"), systemImage: "star.leadinghalf.filled") }
                 }
-                Section(L("الاكتشاف والذكاء", "Discovery & intelligence")) {
-                    VStack(alignment: .leading) {
-                        Text(L("الاستكشاف: \(Int(model.exploration * 100))%", "Exploration: \(Int(model.exploration * 100))%"))
-                        Slider(value: $m.exploration, in: 0...1)
-                    }
-                    Stepper(L("وقتي المعتاد: \(hoursText(model.availableMinutes))", "Usual free time: \(hoursText(model.availableMinutes))"), value: $m.availableMinutes, in: 15...600, step: 15)
-                    Stepper(L("ساعات اللعب أسبوعيًا: \(Int(model.weeklyGameHours))", "Weekly game hours: \(Int(model.weeklyGameHours))"), value: $m.weeklyGameHours, in: 1...80)
+                Section(L("قائمتي", "My list")) {
+                    NavigationLink { ImportListView() } label: { Label(L("استيراد قائمتي", "Import my list"), systemImage: "square.and.arrow.down") }
+                    NavigationLink { ImportReviewView() } label: { Label(L("تأكيد العناوين المعلّقة (\(model.importQueue.filter { !$0.resolved }.count))", "Confirm pending titles (\(model.importQueue.filter { !$0.resolved }.count))"), systemImage: "questionmark.circle") }
+                    NavigationLink { ImportReportView() } label: { Label(L("تقرير الاستيراد", "Import report"), systemImage: "doc.text") }
+                    if let u = model.upgradeBackup { Text(L("نسخة ما قبل التحديث محفوظة في «الملفات» › cvv Library › Backups: ", "Pre-upgrade backup saved in Files › cvv Library › Backups: ") + u.lastPathComponent).font(Theme.caption).foregroundStyle(Theme.muted) }
+                }
+                Section(L("الذكاء", "Intelligence")) {
                     Toggle(L("إيقاف التعلم مؤقتًا", "Pause learning"), isOn: Binding(get: { model.intelligence.paused }, set: { v in model.perform { lib in lib.intelligence.paused = v; try lib.saveIntelligence() } }))
+                    Button(L("إعادة ضبط التعلم (لا يمس مكتبتك)", "Reset learning (library untouched)"), role: .destructive) { model.perform(L("أُعيد الضبط", "Reset")) { try $0.resetIntelligence() } }
                 }
                 Section(L("البيانات", "Data")) {
                     NavigationLink { StorageSettings() } label: { Label(L("التخزين والذاكرة المؤقتة", "Storage & image cache"), systemImage: "internaldrive") }
@@ -436,8 +437,8 @@ struct DiagnosticsView: View {
                 LabeledContent(L("العناصر", "Items"), value: "\(model.items.count)")
                 LabeledContent(L("سجلات النشاط", "Activity entries"), value: "\(model.events.count)")
                 LabeledContent(L("القوائم", "Lists"), value: "\(model.lists.count)")
-                LabeledContent(L("مرشحات الاكتشاف", "Discovery candidates"), value: "\(model.discovery.count)")
-                LabeledContent(L("إشارات التعلم", "Learning signals"), value: "\(model.profile.itemCount)")
+                LabeledContent(L("إشارات التعلم", "Learning signals"), value: "\(model.taste.itemCount)")
+                LabeledContent(L("عناصر بترتيب شخصي", "Items with a personal order"), value: "\(model.items.filter { $0.user.position != nil }.count)")
                 LabeledContent(L("ملاحظات التوصيات", "Recommendation feedback"), value: "\(model.intelligence.feedback.count)")
                 LabeledContent(L("إصدار المخطط", "Schema version"), value: "\(Store.schemaVersion)")
             }
